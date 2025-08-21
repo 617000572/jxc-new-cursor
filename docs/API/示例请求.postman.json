@@ -1,0 +1,83 @@
+{
+  "info": {"name":"JXC API 示例","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "item": [
+    {
+      "name": "健康检查",
+      "request": {"method":"GET","header":[],"url":{"raw":"{{baseUrl}}/healthz","host":["{{baseUrl}}"],"path":["healthz"]}},
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "pm.test('status is 200', function(){ pm.response.to.have.status(200); });",
+        "pm.test('body.status == ok', function(){ var j = pm.response.json(); pm.expect(j.status).to.eql('ok'); });"
+      ]}}]
+    },
+    {
+      "name": "查询库存",
+      "request": {"method":"GET","url":{"raw":"{{baseUrl}}/v1/inventory?sku_id=1&warehouse_id=1","host":["{{baseUrl}}"],"path":["v1","inventory"],"query":[{"key":"sku_id","value":"1"},{"key":"warehouse_id","value":"1"}]}},
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "pm.test('status is 200', function(){ pm.response.to.have.status(200); });",
+        "var j = pm.response.json(); pm.test('code OK & items array', function(){ pm.expect(j.code).to.eql('OK'); pm.expect(j.data.items).to.be.an('array'); });"
+      ]}}]
+    },
+    {
+      "name": "创建SO",
+      "request": {
+        "method":"POST",
+        "header":[{"key":"Content-Type","value":"application/json"},{"key":"Idempotency-Key","value":"so-req-{{$timestamp}}"}],
+        "url":{"raw":"{{baseUrl}}/v1/so","host":["{{baseUrl}}"],"path":["v1","so"]},
+        "body":{"mode":"raw","raw":"{\n  \"currency\": \"CNY\",\n  \"counterparty\": \"1\",\n  \"lines\": [ { \"sku_id\": \"1\", \"qty\": 2, \"price\": 1999, \"uom_id\": \"1\" } ]\n}"}
+      },
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "if (pm.response.code === 409) { pm.test('idempotency conflict accepted', function(){ pm.expect(pm.response.json().code).to.eql('ERR_CONFLICT'); }); return; }",
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "let j = pm.response.json(); pm.test('code OK', () => pm.expect(j.code).to.eql('OK'));",
+        "pm.environment.set('so_id', j.data.so_id);"
+      ]}}]
+    },
+    {
+      "name": "基于SO生成SD",
+      "request": {"method":"POST","header":[{"key":"Content-Type","value":"application/json"},{"key":"Idempotency-Key","value":"sd-req-{{so_id}}-{{$timestamp}}"}],"url":{"raw":"{{baseUrl}}/v1/sd","host":["{{baseUrl}}"],"path":["v1","sd"]},"body":{"mode":"raw","raw":"{\n  \"so_id\": \"{{so_id}}\",\n  \"strategy\": {}\n}"}},
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "if (pm.response.code === 409) { pm.test('idempotency conflict accepted', function(){ pm.expect(pm.response.json().code).to.eql('ERR_CONFLICT'); }); return; }",
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "let j = pm.response.json(); pm.test('sd_created number', () => pm.expect(j.data.sd_created).to.be.a('number'));"
+      ]}}]
+    },
+    {
+      "name": "生成WT",
+      "request": {"method":"POST","header":[{"key":"Content-Type","value":"application/json"},{"key":"Idempotency-Key","value":"wt-req-{{so_id}}-{{$timestamp}}"}],"url":{"raw":"{{baseUrl}}/v1/wt","host":["{{baseUrl}}"],"path":["v1","wt"]},"body":{"mode":"raw","raw":"{\n  \"sd_id\": \"{{so_id}}\"\n}"}},
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "if (pm.response.code === 409) { pm.test('idempotency conflict accepted', function(){ pm.expect(pm.response.json().code).to.eql('ERR_CONFLICT'); }); return; }",
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "let j = pm.response.json(); pm.test('wt_created number', () => pm.expect(j.data.wt_created).to.be.a('number'));"
+      ]}}]
+    },
+    {
+      "name": "生成DN",
+      "request": {"method":"POST","header":[{"key":"Content-Type","value":"application/json"},{"key":"Idempotency-Key","value":"dn-req-{{so_id}}-{{$timestamp}}"}],"url":{"raw":"{{baseUrl}}/v1/dn","host":["{{baseUrl}}"],"path":["v1","dn"]},"body":{"mode":"raw","raw":"{\n  \"sd_id\": \"{{so_id}}\",\n  \"scans\": [ { \"sku_id\": \"1\", \"bin_id\": \"1\", \"lpn\": \"\", \"qty\": 1 } ]\n}"}},
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "if (pm.response.code === 409) { pm.test('idempotency conflict accepted', function(){ pm.expect(pm.response.json().code).to.eql('ERR_CONFLICT'); }); return; }",
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "let j = pm.response.json(); pm.test('dn_id number', () => pm.expect(j.data.dn_id).to.be.a('number'));",
+        "pm.environment.set('dn_id', j.data.dn_id);"
+      ]}}]
+    },
+    {
+      "name": "DN过账",
+      "request": {"method":"POST","header":[{"key":"Content-Type","value":"application/json"},{"key":"Idempotency-Key","value":"postings-req-{{dn_id}}-{{$timestamp}}"}],"url":{"raw":"{{baseUrl}}/v1/postings","host":["{{baseUrl}}"],"path":["v1","postings"]},"body":{"mode":"raw","raw":"{\n  \"dn_id\": \"{{dn_id}}\"\n}"}},
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "if (pm.response.code === 409) { pm.test('idempotency conflict accepted', function(){ pm.expect(pm.response.json().code).to.eql('ERR_CONFLICT'); }); return; }",
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "let j = pm.response.json(); pm.test('posted_lines number', () => pm.expect(j.data.posted_lines).to.be.a('number'));"
+      ]}}]
+    },
+    {
+      "name": "创建RMA",
+      "request": {"method":"POST","header":[{"key":"Content-Type","value":"application/json"},{"key":"Idempotency-Key","value":"rma-req-{{dn_id}}-{{$timestamp}}"}],"url":{"raw":"{{baseUrl}}/v1/rma","host":["{{baseUrl}}"],"path":["v1","rma"]},"body":{"mode":"raw","raw":"{\n  \"dn_id\": \"{{dn_id}}\",\n  \"type\": \"return\",\n  \"lines\": [ { \"dn_line_id\": \"1\", \"qty\": 1 } ]\n}"}},
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":[
+        "if (pm.response.code === 409) { pm.test('idempotency conflict accepted', function(){ pm.expect(pm.response.json().code).to.eql('ERR_CONFLICT'); }); return; }",
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "pm.test('code OK', () => pm.expect(pm.response.json().code).to.eql('OK'));"
+      ]}}]
+    }
+  ]
+}
+

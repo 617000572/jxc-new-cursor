@@ -1,0 +1,21 @@
+app:
+  env: dev
+  port: 8080
+  adminPort: 8081
+  logLevel: info
+
+db:
+  dsn: mysql://user:pass@127.0.0.1:3306/jxc?parseTime=true
+
+redis:
+  url: redis://127.0.0.1:6379/0
+
+auth:
+  jwtSecret: change_me
+
+observability:
+  tracing:
+    enabled: true
+  metrics:
+    enabled: true
+

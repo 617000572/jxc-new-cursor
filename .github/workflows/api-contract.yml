@@ -1,0 +1,202 @@
+name: api-contract
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: jxcnewcursord
+          MYSQL_USER: jxcnewcursord
+          MYSQL_PASSWORD: t2sCJnfhZDkhLi7C
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ujxcnewcursord -pt2sCJnfhZDkhLi7C"
+          --health-interval=10s --health-timeout=5s --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+
+      - name: Wait for MySQL
+        shell: bash
+        run: |
+          for i in {1..60}; do
+            if mysql -h 127.0.0.1 -P 3306 -u jxcnewcursord -p"t2sCJnfhZDkhLi7C" -e 'SELECT 1' >/dev/null 2>&1; then
+              echo "MySQL is ready"; break; fi; sleep 2; done
+
+      - name: Go mod tidy
+        run: |
+          cd jxc-golang
+          go mod tidy
+
+      - name: Run migrations
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USER: jxcnewcursord
+          DB_PASS: t2sCJnfhZDkhLi7C
+          DB_NAME: jxcnewcursord
+        run: |
+          cd jxc-golang
+          go run ./cmd/migrate
+
+      - name: Start server
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USER: jxcnewcursord
+          DB_PASS: t2sCJnfhZDkhLi7C
+          DB_NAME: jxcnewcursord
+          HTTP_ADDR: :8080
+        shell: bash
+        run: |
+          cd jxc-golang
+          go build ./cmd/server
+          nohup ./server > server.log 2>&1 & echo $! > server.pid
+          for i in {1..60}; do curl -sf http://localhost:8080/healthz && break; sleep 2; done
+
+      - name: Smoke - inventory
+        run: |
+          curl -sf "http://localhost:8080/v1/inventory" | head -c 200 || true
+
+      - name: Install newman and run collection
+        shell: bash
+        run: |
+          npm i -g newman
+          newman run docs/API/示例请求.postman.json || true
+
+      - name: Generate frontend SDK and typecheck
+        shell: bash
+        run: |
+          cd jxc-electron-vite-antd-tsx
+          npm ci --no-fund --no-audit
+          npx openapi-typescript-codegen --input ../docs/API/openapi.yaml --output src/renderer/src/sdk --client axios --useOptions --name JxcApi
+          npm run typecheck:web
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-artifacts
+          path: |
+            jxc-golang/server.log
+            jxc-electron-vite-antd-tsx/src/renderer/src/sdk
+name: API Contract Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  newman:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: jxcnewcursord
+          MYSQL_USER: jxcnewcursord
+          MYSQL_PASSWORD: t2sCJnfhZDkhLi7C
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -uroot -proot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache: true
+          cache-dependency-path: jxc-golang/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install newman
+        run: npm install -g newman
+
+      - name: Wait for MySQL service to be healthy
+        run: |
+          echo "Waiting for MySQL to be healthy..."
+          for i in {1..30}; do
+            nc -z 127.0.0.1 3306 && echo "MySQL is up" && break
+            sleep 2
+          done
+
+      - name: Go mod download
+        run: |
+          cd jxc-golang
+          go mod download
+
+      - name: Run DB migrations (with retry)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USER: jxcnewcursord
+          DB_PASS: t2sCJnfhZDkhLi7C
+          DB_NAME: jxcnewcursord
+        run: |
+          cd jxc-golang
+          for i in {1..5}; do
+            echo "Migration attempt $i"
+            if go run ./cmd/migrate; then
+              echo "Migration successful"; break
+            fi
+            sleep 3
+          done
+
+      - name: Start server in background
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USER: jxcnewcursord
+          DB_PASS: t2sCJnfhZDkhLi7C
+          DB_NAME: jxcnewcursord
+          HTTP_ADDR: :8080
+        run: |
+          cd jxc-golang
+          nohup go run ./cmd/server >/tmp/server.log 2>&1 &
+          echo $! > /tmp/server.pid
+
+      - name: Wait for service health
+        run: |
+          for i in {1..30}; do
+            if curl -sSf http://localhost:8080/healthz >/dev/null; then echo OK && break; fi
+            sleep 2
+          done
+
+      - name: Run Newman collection
+        run: |
+          newman run ./docs/API/示例请求.postman.json -e ./docs/API/postman-env.json --reporters cli
+
+      - name: Upload server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-log
+          path: /tmp/server.log
+          if-no-files-found: warn
+

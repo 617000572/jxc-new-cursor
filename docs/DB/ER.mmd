@@ -1,0 +1,91 @@
+erDiagram
+  MATERIAL ||--o{ MATERIAL_ATTRIBUTE : has
+  MATERIAL ||--o{ INVENTORY : has
+  WAREHOUSE ||--o{ BIN : has
+  BIN ||--o{ INVENTORY : stores
+  INVENTORY ||--o{ INVENTORY_LEDGER : records
+  DOC_HEADER ||--o{ DOC_LINE : contains
+  DOC_LINE ||--o{ INVENTORY_LEDGER : posts
+  AR_AP_ENTRY }o--|| DOC_HEADER : refs
+
+  DO_HEADER ||--o{ DO_LINE : contains
+  GRN_HEADER ||--o{ GRN_LINE : contains
+  RMA_HEADER ||--o{ RMA_LINE : contains
+  DN_HEADER ||--o{ DN_LINE : contains
+  OUTBOX ||--o{ CONSUMER_IDEM : consumed
+
+  MATERIAL {
+    string id PK
+    string name
+    string status
+  }
+  MATERIAL_ATTRIBUTE {
+    string id PK
+    string material_id FK
+    string attr_key
+    string attr_value
+    string unit
+    int version
+  }
+  WAREHOUSE {
+    string id PK
+    string name
+  }
+  BIN {
+    string id PK
+    string warehouse_id FK
+    string code
+  }
+  INVENTORY {
+    string id PK
+    string warehouse_id FK
+    string bin_id FK
+    string sku_id
+    string batch_id
+    string lpn
+    decimal qty_physical
+    decimal qty_reserved
+    string quality_status
+    int version
+  }
+  INVENTORY_LEDGER {
+    string id PK
+    string inventory_id FK
+    string ref_doc
+    string ref_line
+    decimal qty_delta
+    decimal cost_delta
+    datetime created_at
+  }
+  DOC_HEADER {
+    string id PK
+    string doc_type
+    string status
+    string currency
+  }
+  DOC_LINE {
+    string id PK
+    string header_id FK
+    string sku_id
+    decimal qty
+    decimal price
+  }
+  AR_AP_ENTRY {
+    string id PK
+    string type
+    decimal amount
+    decimal open_amount
+    string status
+  }
+
+  DO_HEADER { string id PK }
+  DO_LINE { string id PK }
+  GRN_HEADER { string id PK }
+  GRN_LINE { string id PK }
+  RMA_HEADER { string id PK }
+  RMA_LINE { string id PK }
+  DN_HEADER { string id PK }
+  DN_LINE { string id PK }
+  OUTBOX { string id PK }
+  CONSUMER_IDEM { string id PK }
+

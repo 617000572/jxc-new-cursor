@@ -1,0 +1,33 @@
+# Security and secrets
+PAT.txt
+PAT.TXT
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.crt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Node / frontend
+node_modules/
+dist/
+build/
+
+# Go binaries and logs
+jxc-golang/server
+jxc-golang/server.exe
+jxc-golang/*.log
+jxc-golang/server.log
+
+# Temp
+tmp/
+/tmp/
+
+
+新建文本文档*.txt

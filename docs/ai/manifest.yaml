@@ -1,0 +1,58 @@
+project:
+  name: jxc-core
+  description: 通用进销存内核文档清单（AI 优先入口）
+  owners:
+    - name: Maintainers
+      contact: dev@example.com
+
+sources:
+  api:
+    openapi: ../API/openapi.yaml
+    examples: ../API/示例请求.postman.json
+    postman_env: ../API/postman-env.json
+    error_spec: ../API/错误码.md
+  db:
+    migrations_dir: ../DB/迁移
+    er_diagram: ../DB/ER.mmd
+    dictionary: ../DB/表字典.md
+    seeds_dir: ../DB/种子
+  arch:
+    module_graph: ../ARCH/模块关系图.mmd
+    events: ../ARCH/事件规范.md
+    security: ../ARCH/安全模型.md
+    observability: ../ARCH/观测性.md
+    http_boundary: ../ARCH/接口边界说明.md
+    general_design: ../ARCH/通用型进销存设计方案.md
+    must_do_checklist: ../ARCH/落地必做清单.md
+  governance:
+    changelog: ../CHANGELOG.md
+    adr_dir: ../ADR
+    code_guidelines: ../代码规范.md
+    release_process: ../发布流程.md
+  run:
+    readme: ../README.md
+    runbook: ../运行手册-扩展篇.md
+    config: ../配置说明.md
+
+checks:
+  - name: path-exists
+    targets:
+      - ${sources.api.openapi}
+      - ${sources.api.examples}
+      - ${sources.api.postman_env}
+      - ${sources.api.error_spec}
+      - ${sources.db.er_diagram}
+      - ${sources.arch.module_graph}
+      - ${sources.arch.events}
+      - ${sources.arch.security}
+      - ${sources.arch.observability}
+      - ${sources.arch.http_boundary}
+      - ${sources.arch.general_design}
+      - ${sources.arch.must_do_checklist}
+      - ${governance.changelog}
+      - ${governance.code_guidelines}
+      - ${governance.release_process}
+      - ${run.readme}
+      - ${run.runbook}
+      - ${run.config}
+

@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph Core[Core Domains]
+    MD[主数据]
+    ORD[订单(SO/PO/SD/DO)]
+    WMS[仓储(WT/DN)]
+    INV[库存与流水]
+    FIN[财务接口(AR/AP/过账)]
+    REP[报表与投影]
+  end
+  UI[API/UI] --> ORD
+  ORD --> WMS
+  WMS --> INV
+  INV --> FIN
+  INV --> REP
+  FIN --> REP
+  MD --> ORD
+  MD --> WMS
+  EVT[事件总线] <--> ORD
+  EVT <--> WMS
+  EVT <--> FIN
+  EXT[外部系统(物流/支付/WCS/发票)] <--> API[适配层]
+
