@@ -1,6 +1,7 @@
 name: api-contract
 
 on:
+  workflow_dispatch:
   push:
   pull_request:
 
@@ -96,6 +97,7 @@ jobs:
 name: API Contract Tests
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
   pull_request:
